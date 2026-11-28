@@ -31,6 +31,7 @@ from src.readers.ItemListReader import ItemListReader
 from src.readers.PaymentListReader import PaymentListReader
 
 from src.validators.DataValidator import DataValidator
+from src.utils.InputUtils import InputUtils
 
 mfeReader = MfeReader()
 totalReader = TotalReader()
@@ -50,6 +51,16 @@ itemListReader = ItemListReader()
 paymentListReader = PaymentListReader()
 
 dataValidator = DataValidator()
+inputUtils = InputUtils()
+
+QRCODE_LENGTH = 44
+CAPTCHA_LENGTH = 4
+
+def isValidQrCode(text: str) -> bool:
+    return text == "exit" or (len(text) == QRCODE_LENGTH and text.isascii() and text.isdigit())
+
+def isValidCaptcha(text: str) -> bool:
+    return len(text) == CAPTCHA_LENGTH
 
 #------------------------------------------------------------------------------
 # Global Methods
@@ -209,11 +220,11 @@ while True:
     print("Informe o QRCODE da NFC-e para iniciar o processamento ou 'exit' para finalizar o programa.")
     print(f"OBS.: O processamento sera feito pelo navegador {browser['name']}.")
     print("Pressione ENTER para continuar...")
-    qrcode = input("")
+    qrcode = inputUtils.readUntilValid(isValidQrCode, QRCODE_LENGTH)
 
     if qrcode == "exit":
         print("Encerrando o programa...")
-        break  # Sai do loop e finaliza o script
+        break  # Sai do loop e finaliza o script2
 
     driver.get('http://nfce.sefaz.ce.gov.br/pages/consultaNota.jsf')
 
@@ -234,7 +245,7 @@ while True:
             else:
                 print("\nCodigo CAPTCHA incorreto. Tente novamente:")
 
-            accessCode.send_keys(input(""))
+            accessCode.send_keys(inputUtils.readUntilValid(isValidCaptcha, CAPTCHA_LENGTH))
 
             consultaCompletaBtn = driver.find_element(By.NAME, "acompanhamentoForm:j_idt54")
             consultaCompletaBtn.click()

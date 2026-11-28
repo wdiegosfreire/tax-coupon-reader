@@ -17,7 +17,7 @@ pyinstaller main.spec                # builds dist/main.exe (console app)
 
 There are no tests, linter, or formatter configured.
 
-Running `main.py` is interactive and needs a human: it asks for the browser (1 = Edge, 2 = Firefox), then the 44-digit access key, then the **CAPTCHA** shown in the browser window (up to 5 attempts), and loops until you type `exit`. You can't run it end-to-end non-interactively.
+Running `main.py` is interactive and needs a human: it asks for the browser (1 = Edge, 2 = Firefox), then the 44-digit access key, then the **CAPTCHA** shown in the browser window (up to 5 attempts), and loops until you type `exit`. You can't run it end-to-end non-interactively. The access key and the CAPTCHA are read key by key through `InputUtils.readUntilValid` (`msvcrt`). It silently ignores ENTER until the value is valid (44 digits or `exit` for the key, 4 characters for the CAPTCHA) It also ignores keystrokes beyond that length and drops spaces as they are typed.
 
 ## Runtime requirements
 
