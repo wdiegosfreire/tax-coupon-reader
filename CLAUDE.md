@@ -22,25 +22,28 @@ Running `main.py` is interactive and needs a human: it asks for the browser (1 =
 ## Runtime requirements
 
 - WebDriver selection (`createDriver` in `main.py`): if `driver/msedgedriver.exe` or `driver/geckodriver.exe` exists, that file is used and must match the installed browser version. Otherwise Selenium Manager finds the driver or downloads it into `~/.cache/selenium` (this needs internet access). `driver/` is git-ignored. Remove a stale `msedgedriver.exe` from `driver/` to let Selenium Manager take over.
-- Readers only use standard WebDriver calls, so they work the same in both browsers. To add another browser, add an entry to `BROWSERS` and a branch in `createDriver`.
+- Selenium is only used to fill in the access key and CAPTCHA and to capture the result page, with standard WebDriver calls, so it works the same in both browsers. To add another browser, add an entry to `BROWSERS` and a branch in `createDriver`.
 - `target/` must exist (it's git-ignored, and the code does not create it).
 
 ## Architecture
 
-`main.py` is a flat script with no `main()` function. At import time it builds every reader and starts the WebDriver, then runs the input loop. Each loop iteration:
+`main.py` is a flat script with no `main()` function. At import time it starts the WebDriver, then runs the input loop. Each loop iteration:
 
 1. Submits the access key and CAPTCHA. It knows the result page has loaded when the CAPTCHA field (`acompanhamentoForm:codigoAcesso`) can no longer be found (`NoSuchElementException`).
-2. Picks the output filename: fantasy name, then company name, then the access key. The name is then normalized through `companies.txt`.
-3. Builds the JSON dict field by field and writes `target/<YYYY-MM-DD HHMM> <company>.json`.
-4. Runs `DataValidator` with `ROUND_HALF_UP`, and if that doesn't match, runs it again with truncation.
+2. `PageCaptureUtils.capture` clicks each result-page tab and joins the section HTML (`NFe`, `Emitente`, `Prod`, `Totais`, `Cobranca`, `Inf`) into one document, with the access key in `<meta name="access-key">`.
+3. `NfceHtmlParser.parse` (BeautifulSoup, no browser) builds the JSON dict from that HTML. If it raises, the HTML is saved as `target/<accessKey>.html` and the loop moves on.
+4. Picks the output filename: fantasy name, then company name, then the access key. The name is then normalized through `companies.txt`.
+5. Writes `target/<YYYY-MM-DD HHMM> <company>.json` and `.html`, the HTML under the same name.
+6. Runs `DataValidator` with `ROUND_HALF_UP`, and if that doesn't match, runs it again with truncation.
 
-**HTML parser (in transition)**: right after the result page loads, `PageCaptureUtils.capture` clicks each tab and joins the section HTML (`NFe`, `Emitente`, `Prod`, `Totais`, `Cobranca`, `Inf`) into one document, with the access key in `<meta name="access-key">`. It is saved as `target/<same name>.html`. `src/parsers/NfceHtmlParser.py` (BeautifulSoup, no browser) builds the same JSON dict from that HTML: fields are found by label text, with the old positional index as a fallback that adds a message to `parser.warnings`. For now `target/<name>.json` is still written from the readers. The parser's JSON goes to `target/parser/<name>.json`, and `main.py` prints the `JsonComparator` differences between the two (differences that are only whitespace are ignored, because the parser collapses spaces on purpose). `python parse_html.py "target/<file>.html"` runs the parser offline and compares it with the `.json` of the same name.
+**`NfceHtmlParser`** (`src/parsers/`):
+- Fields are found by their accent-insensitive `<label>` text within a section. When a label isn't found, it falls back to a fixed positional index (`tr[6]` / `td[3]`, as the old Selenium readers did) and adds a message to `parser.warnings`, which `main.py` prints in yellow. Labels for Totais, Emitente and Troco were inferred from the standard NF-e layout and are not fully confirmed yet.
+- Items and payments pair the `table.toggle.box` summary rows with the `table.toggable.box` detail rows.
+- Text is whitespace-collapsed on purpose (for example in `address.street`).
+- Some fields come from the access key, not the page: tax ID `[6:20]`, MF-e serial `[22:31]`, extract number `[31:37]`.
+- Many JSON fields are constant placeholders (`increase`, `totalTaxes`, `customer`, …). The JSON schema keeps fields and spellings from an earlier CF-e/SAT format (`satNumber`, `cfeKey`, `costumerTaxIdNumber`). Don't rename them, because the output format is consumed elsewhere.
 
-**Readers** (`src/readers/*Reader.py`): one class per JSON field, each with a single `get(...)` method.
-- Most readers take the `driver`. They click a result-page tab (`tab_3` = products, `tab_4` = totals, `tab_6` = payments, `tab_7` = additional info) and then walk the DOM, usually by positional indexes such as `tr[6]` / `td[3]`. A change to the SEFAZ page layout breaks these readers.
-- `ItemListReader` and `PaymentListReader` pair the `table.toggle.box` summary rows with the hidden `table.toggable.box` detail rows (they force `display:block` before reading them). They look up fields by their accent-insensitive label text through `getValueWithLabel`, which returns `0` when the label isn't found.
-- Some readers parse the access key instead of the page: `MfeReader` (`[22:31]`) and `CfeKeyReader`. `main.py` also slices it directly: tax ID `[6:20]`, extract number `[31:37]`.
-- Many JSON fields are placeholder stubs in `main.py` (`getIncrease`, `getTotalTaxes`, `getCustomer`, …). The JSON schema keeps fields and spellings from an earlier CF-e/SAT format (`satNumber`, `cfeKey`, `costumerTaxIdNumber`). Don't rename them, because the output format is consumed elsewhere.
+`python parse_html.py "target/<file>.html"` runs the parser offline on a saved HTML (no browser, no CAPTCHA) and prints the JSON and the warnings. Use it to adjust labels.
 
 **`ConverterUtils.toDecimal`** converts Brazilian-formatted numbers (`1.234,56`) to a `float`, and returns `0` on failure. `DataValidator` converts values back to `Decimal` through `str()` before doing arithmetic.
 

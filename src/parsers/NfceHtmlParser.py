@@ -29,11 +29,11 @@ def nth(element, tag, index):
 
 
 class NfceHtmlParser:
-    """Le o HTML salvo da pagina de resultado da NFC-e e monta o mesmo dicionario que o main.py grava.
+    """Le o HTML salvo da pagina de resultado da NFC-e e monta o dicionario que o main.py grava como JSON.
 
     Os campos sao localizados pelo texto do rotulo (<label>) da celula. Quando o rotulo nao e
-    encontrado, usa a mesma posicao fixa (tr[n] / td[n]) dos readers antigos e registra um aviso
-    em self.warnings, para que o rotulo possa ser corrigido a partir do HTML salvo."""
+    encontrado, usa uma posicao fixa (tr[n] / td[n]) e registra um aviso em self.warnings,
+    para que o rotulo possa ser corrigido a partir do HTML salvo."""
 
     def __init__(self):
         self.warnings = []
@@ -116,7 +116,7 @@ class NfceHtmlParser:
         return None
 
     def field(self, name, scope, labels, fallback):
-        """Busca pelo rotulo; se nao achar, usa a posicao antiga (fallback) e registra um aviso."""
+        """Busca pelo rotulo; se nao achar, usa a posicao fixa (fallback) e registra um aviso."""
         value = self.labelValue(scope, labels)
         if value is not None:
             return value
@@ -127,10 +127,10 @@ class NfceHtmlParser:
             element = None
 
         if element is None:
-            self.warnings.append(f"{name}: rotulo '{labels[0]}' e posicao antiga nao encontrados")
+            self.warnings.append(f"{name}: rotulo '{labels[0]}' e posicao fixa nao encontrados")
             return ""
 
-        self.warnings.append(f"{name}: rotulo '{labels[0]}' nao encontrado, usando a posicao antiga")
+        self.warnings.append(f"{name}: rotulo '{labels[0]}' nao encontrado, usando a posicao fixa")
         return textOf(element)
 
     def fieldsetWithLegend(self, fieldsets, legend):

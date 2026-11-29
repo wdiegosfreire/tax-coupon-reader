@@ -1,5 +1,4 @@
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
-from selenium.webdriver.common.by import By
 
 class DataValidator:
 
