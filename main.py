@@ -32,6 +32,9 @@ from src.readers.PaymentListReader import PaymentListReader
 
 from src.validators.DataValidator import DataValidator
 from src.utils.InputUtils import InputUtils
+from src.utils.PageCaptureUtils import PageCaptureUtils
+from src.utils.JsonComparator import JsonComparator
+from src.parsers.NfceHtmlParser import NfceHtmlParser
 
 mfeReader = MfeReader()
 totalReader = TotalReader()
@@ -52,6 +55,8 @@ paymentListReader = PaymentListReader()
 
 dataValidator = DataValidator()
 inputUtils = InputUtils()
+pageCaptureUtils = PageCaptureUtils()
+jsonComparator = JsonComparator()
 
 QRCODE_LENGTH = 44
 CAPTCHA_LENGTH = 4
@@ -116,6 +121,35 @@ def printRed(text):
 
 def printGreen(text):
     print(f"\033[32m{text}\033[0m")
+
+def printYellow(text):
+    print(f"\033[33m{text}\033[0m")
+
+def compareWithParser(pageHtml: str, readersJson: dict, baseName: str):
+    """Gera o JSON a partir do HTML salvo, grava em target/parser/ e mostra o que difere do JSON dos readers."""
+    try:
+        parser = NfceHtmlParser()
+        parserJson = parser.parse(pageHtml, qrcode)
+
+        parserDir = Path("target") / "parser"
+        parserDir.mkdir(exist_ok=True)
+        with open(parserDir / (baseName + ".json"), "w", encoding="utf-8") as arquivo:
+            json.dump(parserJson, arquivo, indent=4, ensure_ascii=False)
+
+        differences = jsonComparator.differences(readersJson, parserJson)
+    except Exception as e:
+        printRed(f"\nO parser de HTML falhou: {e}")
+        return
+
+    for warning in parser.warnings:
+        printYellow(f"Aviso do parser: {warning}")
+
+    if differences:
+        printRed(f"\nO parser de HTML gerou {len(differences)} diferenca(s) em relacao aos readers:")
+        for difference in differences:
+            print(f"  {difference}")
+    else:
+        printGreen("\nO parser de HTML gerou um JSON identico ao dos readers.")
 
 def getStandarizedCompanyName(fileName: str, taxIdNumber: str) -> str:
     mapa = readCompanies()
@@ -260,6 +294,8 @@ while True:
         except NoSuchElementException:
             break
 
+    pageHtml = pageCaptureUtils.capture(driver, qrcode)
+
     fileName = fantasyNameReader.get(driver)
 
     if not fileName or not fileName.strip():
@@ -275,6 +311,9 @@ while True:
 
     fileDate = datetime.strptime(emissionDateReader.get(driver), "%d/%m/%Y %H:%M:%S")
     fileDate = fileDate.strftime("%Y-%m-%d %H%M")
+
+    with open("target/" + fileDate + " " + fileName + ".html", "w", encoding="utf-8") as arquivo:
+        arquivo.write(pageHtml)
 
     with open("target/" + fileDate + " " + fileName + ".json", "w", encoding="utf-8") as arquivo:
         json_list = {}
@@ -317,7 +356,10 @@ while True:
         json.dump(json_list, arquivo, indent=4, ensure_ascii=False)
 
     print("\nProcesso de captura finalizado.")
-    print("O arquivo .json foi gravado na pasta \"target\" dentro deste projeto.")
+    print("O arquivo .json e o .html da pagina foram gravados na pasta \"target\" dentro deste projeto.")
+    print("O .json gerado pelo parser de HTML foi gravado na pasta \"target/parser\".")
+
+    compareWithParser(pageHtml, json_list, fileDate + " " + fileName)
 
     print("\nAgora vamos iniciar a validacao dos dados do arquivo json. Aguarde mais um pouco..." + "\n")
 
