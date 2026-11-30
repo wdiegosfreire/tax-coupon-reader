@@ -9,6 +9,7 @@
 61585865100775;Farmácia Drogasil
 61585865190775;Farmácia Drogasil
 04899316014410;Farmácia Extrafarma
+04899316014844;Farmácia Extrafarma
 04899316018750;Farmácia Pague Menos
 04899316019137;Farmácia Pague Menos
 04899316039596;Farmácia Pague Menos

@@ -271,7 +271,8 @@ while True:
     isValid = dataValidator.execute(json_list, "roundUp")
 
     if isValid:
-        printGreen("Validacao ROUND_UP finalizada com SUCESSO!")
+        printGreen("Validacao ROUND_UP finalizada com SUCESSO!" + "\n")
+        dataValidator.printItems(json_list, "roundUp")
     else:
         printRed("Validacao ROUND_UP finalizada com erro!" + "\n")
 
@@ -282,7 +283,8 @@ while True:
         isValid = dataValidator.execute(json_list, "trunc")
 
         if isValid:
-            printGreen("Validacao TRUNCATE finalizada com SUCESSO!")
+            printGreen("Validacao TRUNCATE finalizada com SUCESSO!" + "\n")
+            dataValidator.printItems(json_list, "trunc")
         else:
             printRed("Validacao TRUNCATE finalizada com erro!")
 
