@@ -12,6 +12,7 @@ An interactive, Windows-only console tool that scrapes an **NFC-e** (consumer el
 .\venv\Scripts\Activate.ps1          # venv lives in ./venv (git-ignored)
 pip install -r requirements.txt
 python main.py                       # must run from repo root (relative paths: companies.txt, target/)
+.\executar.bat                       # double-click launcher: cd to repo root + venv python main.py (no activation needed)
 pyinstaller main.spec                # builds dist/main.exe (console app)
 ```
 
