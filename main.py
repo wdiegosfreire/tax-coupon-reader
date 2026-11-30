@@ -1,6 +1,8 @@
 import sys
 from selenium import webdriver
-from selenium.common.exceptions import NoSuchElementException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.edge.service import Service as EdgeService
 from selenium.webdriver.edge.options import Options as EdgeOptions
 from selenium.webdriver.firefox.service import Service as FirefoxService
@@ -24,6 +26,7 @@ parser = NfceHtmlParser()
 
 QRCODE_LENGTH = 44
 CAPTCHA_LENGTH = 4
+PAGE_LOAD_TIMEOUT = 120  # segundos de espera pela resposta do site apos clicar em "Consulta Completa"
 
 def isValidQrCode(text: str) -> bool:
     return text == "exit" or (len(text) == QRCODE_LENGTH and text.isascii() and text.isdigit())
@@ -177,7 +180,16 @@ while True:
                 printRed("\nNumero maximo de tentativas de CAPTCHA atingido. Encerrando o programa.")
                 sys.exit()
 
-            sleep(2)
+            # O formulario faz um POST comum: a pagina sempre e recarregada (CAPTCHA certo ou errado).
+            # Espera o campo antigo sair da pagina em vez de um tempo fixo, pois o site pode demorar.
+            print("Aguardando a resposta do site...")
+            try:
+                WebDriverWait(driver, PAGE_LOAD_TIMEOUT).until(EC.staleness_of(accessCode))
+                WebDriverWait(driver, PAGE_LOAD_TIMEOUT).until(
+                    lambda d: d.execute_script("return document.readyState") == "complete")
+            except TimeoutException:
+                printRed(f"\nO site nao respondeu em {PAGE_LOAD_TIMEOUT} segundos. Encerrando o programa.")
+                sys.exit()
         except NoSuchElementException:
             break
 
