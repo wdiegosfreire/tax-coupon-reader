@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 import json
+import unicodedata
 
 from src.validators.DataValidator import DataValidator
 from src.utils.InputUtils import InputUtils
@@ -26,6 +27,7 @@ parser = NfceHtmlParser()
 
 QRCODE_LENGTH = 44
 CAPTCHA_LENGTH = 4
+MAX_CAPTCHA_ATTEMPTS = 5
 PAGE_LOAD_TIMEOUT = 120  # segundos de espera pela resposta do site apos clicar em "Consulta Completa"
 
 def isValidQrCode(text: str) -> bool:
@@ -33,6 +35,17 @@ def isValidQrCode(text: str) -> bool:
 
 def isValidCaptcha(text: str) -> bool:
     return len(text) == CAPTCHA_LENGTH
+
+def normalizeText(text: str) -> str:
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii").lower()
+
+def getSiteMessage(driver) -> str:
+    # Mensagens de validacao exibidas pelo site acima do formulario (ex.: "Chave de Acesso inexistente").
+    elements = driver.find_elements(By.CSS_SELECTOR, "div.mensagensValidacao")
+    return " ".join(e.text.strip() for e in elements if e.text.strip())
+
+def isAccessKeyError(siteMessage: str) -> bool:
+    return "chave de acesso" in normalizeText(siteMessage)
 
 #------------------------------------------------------------------------------
 # Global Methods
@@ -136,11 +149,16 @@ except Exception as e:
 # Json Builder
 #------------------------------------------------------------------------------
 
+pendingMessage = None  # erro da consulta anterior, exibido junto com o pedido da proxima chave
+
 while True:
 
     # qrcode = "23250933200056034710651410001085051507317009"
     print("\n\n\n\n\n\n\n\n\n\n")
     print("\nOla!")
+    if pendingMessage:
+        printRed(pendingMessage)
+        pendingMessage = None
     print("Informe o QRCODE da NFC-e para iniciar o processamento ou 'exit' para finalizar o programa.")
     print(f"OBS.: O processamento sera feito pelo navegador {browser['name']}.")
     print("Pressione ENTER para continuar...")
@@ -158,16 +176,26 @@ while True:
     accessKey.send_keys(qrcode)
 
     tentativas = 0
+    invalidAccessKey = False
+    siteMessage = ""
 
     while True:
         try:
             accessCode = driver.find_element(By.ID, "acompanhamentoForm:codigoAcesso")
             accessCode.clear()
 
+            # O campo do CAPTCHA continua na pagina: a tentativa anterior foi recusada.
+            # Verificado aqui (e nao logo apos o clique) para que a ultima tentativa tambem seja avaliada.
+            if tentativas >= MAX_CAPTCHA_ATTEMPTS:
+                printRed("\nNumero maximo de tentativas de CAPTCHA atingido. Encerrando o programa.")
+                sys.exit()
+
             if tentativas == 0:
                 print("\nInforme o codigo CAPTCHA:")
             else:
                 print("\nCodigo CAPTCHA incorreto. Tente novamente:")
+                if siteMessage:
+                    printYellow(f"Mensagem do site: {siteMessage}")
 
             accessCode.send_keys(inputUtils.readUntilValid(isValidCaptcha, CAPTCHA_LENGTH))
 
@@ -175,10 +203,6 @@ while True:
             consultaCompletaBtn.click()
 
             tentativas += 1
-
-            if (tentativas > 4):
-                printRed("\nNumero maximo de tentativas de CAPTCHA atingido. Encerrando o programa.")
-                sys.exit()
 
             # O formulario faz um POST comum: a pagina sempre e recarregada (CAPTCHA certo ou errado).
             # Espera o campo antigo sair da pagina em vez de um tempo fixo, pois o site pode demorar.
@@ -190,8 +214,17 @@ while True:
             except TimeoutException:
                 printRed(f"\nO site nao respondeu em {PAGE_LOAD_TIMEOUT} segundos. Encerrando o programa.")
                 sys.exit()
+
+            siteMessage = getSiteMessage(driver)
+            if isAccessKeyError(siteMessage):
+                invalidAccessKey = True
+                break
         except NoSuchElementException:
             break
+
+    if invalidAccessKey:
+        pendingMessage = f"\nChave de acesso {qrcode} nao aceita pelo site: {siteMessage}\nInforme novamente o QRCODE."
+        continue
 
     pageHtml = pageCaptureUtils.capture(driver, qrcode)
 
