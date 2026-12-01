@@ -1,4 +1,5 @@
 import unicodedata
+from decimal import Decimal
 
 from bs4 import BeautifulSoup
 
@@ -221,7 +222,10 @@ class NfceHtmlParser:
                 "un": textOf(nth(summary, "td", 3)),
                 "valueOfTaxes": self.decimal(detailValue(table1, "Valor Aproximado dos Tributos")),
                 "register": {
-                    "addition": self.decimal(detailValue(table0, "Outras Despesas Acessórias")),
+                    # Frete e seguro tambem compoem o total da nota; somados as outras despesas como acrescimo do item.
+                    "addition": self.sumOf(detailValue(table0, "Outras Despesas Acessórias"),
+                                           detailValue(table0, "Valor Total do Frete"),
+                                           detailValue(table0, "Valor do Seguro")),
                     "additionApportionment": 0,
                     "discount": self.decimal(detailValue(table0, "Valor do Desconto")),
                     "discountApportionment": 0,
@@ -243,8 +247,11 @@ class NfceHtmlParser:
             "totalDiscountAddition": 0,
             "subtotalDiscount": self.decimal(self.field("total.subtotalDiscount", self.totais,
                                                         ["Valor Total dos Descontos", "Valor dos Descontos", "Valor do Desconto"], cell(6, 3))),
-            "subtotalAddition": self.decimal(self.field("total.subtotalAddition", self.totais,
-                                                        ["Outras Despesas Acessórias", "Valor Total de Outras Despesas Acessórias"], cell(8, 1))),
+            # Acrescimos = outras despesas + frete + seguro (mesma composicao do "addition" dos itens).
+            "subtotalAddition": self.sumOf(self.field("total.subtotalAddition", self.totais,
+                                                      ["Outras Despesas Acessórias", "Valor Total de Outras Despesas Acessórias"], cell(8, 1)),
+                                           self.labelValue(self.totais, ["Valor do Frete", "Valor Total do Frete"]),
+                                           self.labelValue(self.totais, ["Valor do Seguro", "Valor Total do Seguro"])),
             "total": self.decimal(self.field("total.total", self.totais,
                                              ["Valor Total da NFe", "Valor Total da NFC-e", "Valor Total da Nota"], cell(8, 2))),
         }
@@ -303,3 +310,8 @@ class NfceHtmlParser:
     #--------------------------------------------------------------------------
     def decimal(self, value):
         return converter.toDecimal(value) if isinstance(value, str) else value
+
+    def sumOf(self, *values):
+        """Soma valores no formato brasileiro (None/vazio contam como 0) sem erro de ponto flutuante."""
+        total = sum(Decimal(str(self.decimal(value or 0))) for value in values)
+        return float(total)
