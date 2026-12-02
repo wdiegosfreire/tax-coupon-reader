@@ -116,6 +116,15 @@ class NfceHtmlParser:
 
         return None
 
+    @staticmethod
+    def ean(value):
+        """Codigo de barras (GTIN) do item como texto, mantendo zeros a esquerda.
+        None para "SEM GTIN" (produto sem codigo de barras) ou quando o campo nao existe."""
+        if value is None:
+            return None
+        value = value.replace(" ", "")
+        return value if value.isdigit() else None
+
     def field(self, name, scope, labels, fallback):
         """Busca pelo rotulo; se nao achar, usa a posicao fixa (fallback) e registra um aviso."""
         value = self.labelValue(scope, labels)
@@ -216,6 +225,7 @@ class NfceHtmlParser:
                 "item": converter.toInt(textOf(cells[0]) if cells else ""),
                 "code": detailValue(table0, "Código do Produto"),
                 "codeTrafic": detailValue(table0, "Código do Produto"),
+                "codeEan": self.ean(self.labelValue(table1,["Código EAN Comercial"])),
                 "description": textOf(nth(summary, "td", 1)),
                 "amount": converter.toDecimal(textOf(nth(summary, "td", 2))),
                 "price": self.decimal(detailValue(table1, "Valor Unitário de Comercialização")),

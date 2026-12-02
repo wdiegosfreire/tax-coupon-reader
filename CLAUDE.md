@@ -42,6 +42,7 @@ Running `main.py` is interactive and needs a human: it asks for the browser (1 =
 - Items and payments pair the `table.toggle.box` summary rows with the `table.toggable.box` detail rows.
 - Text is whitespace-collapsed on purpose (for example in `address.street`).
 - Some fields come from the access key, not the page: tax ID `[6:20]`, MF-e serial `[22:31]`, extract number `[31:37]`.
+- `items[].codeEan` is the item's "Código EAN Comercial" (detail `table1`) as a string, or `null` for "SEM GTIN". `code`/`codeTrafic` are the store's own "Código do Produto". The backend (`sisfin-transaction`) matches products by `code`, so never put the EAN there.
 - Many JSON fields are constant placeholders (`increase`, `totalTaxes`, `customer`, …). The JSON schema keeps fields and spellings from an earlier CF-e/SAT format (`satNumber`, `cfeKey`, `costumerTaxIdNumber`). Don't rename them, because the output format is consumed elsewhere.
 
 `python parse_html.py "target/<file>.html"` runs the parser offline on a saved HTML (no browser, no CAPTCHA) and prints the JSON and the warnings. Use it to adjust labels.
