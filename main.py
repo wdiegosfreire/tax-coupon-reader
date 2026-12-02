@@ -1,6 +1,6 @@
 import sys
 from selenium import webdriver
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.edge.service import Service as EdgeService
@@ -29,6 +29,7 @@ QRCODE_LENGTH = 44
 CAPTCHA_LENGTH = 4
 MAX_CAPTCHA_ATTEMPTS = 5
 PAGE_LOAD_TIMEOUT = 120  # segundos de espera pela resposta do site apos clicar em "Consulta Completa"
+RESULT_TABS_TIMEOUT = 30  # segundos de espera pelas abas da pagina de resultado
 
 def isValidQrCode(text: str) -> bool:
     return text == "exit" or (len(text) == QRCODE_LENGTH and text.isascii() and text.isdigit())
@@ -226,7 +227,25 @@ while True:
         pendingMessage = f"\nChave de acesso {qrcode} nao aceita pelo site: {siteMessage}\nInforme novamente o QRCODE."
         continue
 
-    pageHtml = pageCaptureUtils.capture(driver, qrcode)
+    # As abas do resultado podem surgir um pouco depois do carregamento do documento,
+    # e o site pode devolver outra pagina (erro, manutencao). Nesses casos grava a pagina
+    # recebida para analise e volta a pedir a chave, em vez de encerrar o programa.
+    try:
+        WebDriverWait(driver, RESULT_TABS_TIMEOUT).until(
+            EC.element_to_be_clickable((By.ID, PageCaptureUtils.FIRST_TAB_ID)))
+        pageHtml = pageCaptureUtils.capture(driver, qrcode)
+    except WebDriverException as e:
+        unexpectedPage = f"target/{qrcode} (pagina inesperada).html"
+        with open(unexpectedPage, "w", encoding="utf-8") as arquivo:
+            arquivo.write(driver.page_source)
+        siteMessage = getSiteMessage(driver)
+        pendingMessage = (
+            f"\nA pagina de resultado da chave {qrcode} nao exibiu as abas esperadas."
+            + (f"\nMensagem do site: {siteMessage}" if siteMessage else "")
+            + f"\nDetalhes: {type(e).__name__} {e.msg or ''}"
+            + f"\nA pagina recebida foi gravada em \"{unexpectedPage}\" para analise."
+        )
+        continue
 
     try:
         json_list = parser.parse(pageHtml, qrcode)

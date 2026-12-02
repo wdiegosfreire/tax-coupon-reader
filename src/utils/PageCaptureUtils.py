@@ -15,6 +15,8 @@ SECTIONS = [
 
 class PageCaptureUtils:
 
+    FIRST_TAB_ID = SECTIONS[0][0]
+
     def capture(self, driver, accessKey: str) -> str:
         """Clica em cada aba da pagina de resultado e junta o HTML das secoes num unico documento.
         Capturar aba por aba funciona tanto se o conteudo ja estiver na pagina quanto se for
