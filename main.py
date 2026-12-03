@@ -247,6 +247,22 @@ while True:
         )
         continue
 
+    # O site as vezes exibe uma nota diferente da chave consultada (ocorre tambem na consulta manual).
+    # Nesse caso a extracao e interrompida e a chave e pedida novamente.
+    mismatches = parser.accessKeyMismatches(pageHtml, qrcode)
+    if mismatches:
+        divergentPage = f"target/{qrcode} (chave divergente).html"
+        with open(divergentPage, "w", encoding="utf-8") as arquivo:
+            arquivo.write(pageHtml)
+        pendingMessage = (
+            f"\nA pagina da SEFAZ exibiu uma nota diferente da chave informada ({qrcode})."
+            + "".join(f"\n  - {m}" for m in mismatches)
+            + "\nEsse erro e do site da SEFAZ. Nenhum arquivo .json foi gerado."
+            + f"\nA pagina recebida foi gravada em \"{divergentPage}\" para analise."
+            + "\nInforme o QRCODE novamente para repetir a consulta."
+        )
+        continue
+
     try:
         json_list = parser.parse(pageHtml, qrcode)
     except Exception as e:

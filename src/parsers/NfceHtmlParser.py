@@ -101,6 +101,37 @@ class NfceHtmlParser:
         }
 
     #--------------------------------------------------------------------------
+    # Conferencia da chave de acesso
+    #--------------------------------------------------------------------------
+    def accessKeyMismatches(self, html: str, accessKey: str) -> list:
+        """Compara a chave digitada com a nota exibida pela pagina e devolve as divergencias.
+
+        O site da SEFAZ as vezes exibe uma nota diferente da chave consultada. A chave carrega
+        CNPJ do emitente [6:20], modelo [20:22], serie [22:25] e numero [25:34]; cada um e
+        comparado com o valor da aba NFe. Campos ausentes na pagina nao sao comparados."""
+        soup = BeautifulSoup(html, "html.parser")
+        nfe = soup.find(id="NFe")
+        dados = nth(nfe, "fieldset", 0)
+        emitente = nth(nfe, "fieldset", 1)
+
+        def digits(value):
+            return "".join(c for c in value or "" if c.isdigit())
+
+        checks = [
+            ("CNPJ do emitente", accessKey[6:20], self.labelValue(emitente, ["CNPJ"])),
+            ("Modelo", accessKey[20:22], self.labelValue(dados, ["Modelo"])),
+            ("Serie", accessKey[22:25], self.labelValue(dados, ["Série"])),
+            ("Numero", accessKey[25:34], self.labelValue(dados, ["Número"])),
+        ]
+
+        mismatches = []
+        for name, expected, shown in checks:
+            shown = digits(shown)
+            if shown and shown.lstrip("0") != expected.lstrip("0"):
+                mismatches.append(f"{name}: chave informada {expected}, pagina exibiu {shown}")
+        return mismatches
+
+    #--------------------------------------------------------------------------
     # Localizacao de campos
     #--------------------------------------------------------------------------
     def labelValue(self, scope, labels):

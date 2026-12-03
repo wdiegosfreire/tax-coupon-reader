@@ -18,9 +18,13 @@ if len(sys.argv) != 2:
     sys.exit(1)
 
 parser = NfceHtmlParser()
-result = parser.parse(Path(sys.argv[1]).read_text(encoding="utf-8"))
+html = Path(sys.argv[1]).read_text(encoding="utf-8")
+result = parser.parse(html)
 
 print(json.dumps(result, indent=4, ensure_ascii=False))
 
 for warning in parser.warnings:
     print(f"\033[33mAviso: {warning}\033[0m")
+
+for mismatch in parser.accessKeyMismatches(html, result["cfeKey"]):
+    print(f"\033[31mChave divergente: {mismatch}\033[0m")

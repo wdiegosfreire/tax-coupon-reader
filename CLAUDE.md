@@ -32,10 +32,11 @@ Running `main.py` is interactive and needs a human: it asks for the browser (1 =
 
 1. Submits the access key and CAPTCHA. It knows the result page has loaded when the CAPTCHA field (`acompanhamentoForm:codigoAcesso`) can no longer be found (`NoSuchElementException`).
 2. `PageCaptureUtils.capture` clicks each result-page tab and joins the section HTML (`NFe`, `Emitente`, `Prod`, `Totais`, `Cobranca`, `Inf`) into one document, with the access key in `<meta name="access-key">`.
-3. `NfceHtmlParser.parse` (BeautifulSoup, no browser) builds the JSON dict from that HTML. If it raises, the HTML is saved as `target/<accessKey>.html` and the loop moves on.
-4. Picks the output filename: fantasy name, then company name, then the access key. The name is then normalized through `companies.txt`.
-5. Writes `target/<YYYY-MM-DD HHMM> <company>.json` and `.html`, the HTML under the same name.
-6. Runs `DataValidator` with `ROUND_HALF_UP`, and if that doesn't match, runs it again with truncation.
+3. `NfceHtmlParser.accessKeyMismatches` compares the typed key (CNPJ `[6:20]`, model `[20:22]`, series `[22:25]`, number `[25:34]`) with the NFe tab. The SEFAZ site sometimes shows a different invoice than the one requested. When that happens, the page is saved as `target/<accessKey> (chave divergente).html`, no JSON is written, and the loop asks for the key again.
+4. `NfceHtmlParser.parse` (BeautifulSoup, no browser) builds the JSON dict from that HTML. If it raises, the HTML is saved as `target/<accessKey>.html` and the loop moves on.
+5. Picks the output filename: fantasy name, then company name, then the access key. The name is then normalized through `companies.txt`.
+6. Writes `target/<YYYY-MM-DD HHMM> <company>.json` and `.html`, the HTML under the same name.
+7. Runs `DataValidator` with `ROUND_HALF_UP`, and if that doesn't match, runs it again with truncation.
 
 **`NfceHtmlParser`** (`src/parsers/`):
 - Fields are found by their accent-insensitive `<label>` text within a section. When a label isn't found, it falls back to a fixed positional index (`tr[6]` / `td[3]`, as the old Selenium readers did) and adds a message to `parser.warnings`, which `main.py` prints in yellow. Labels for Totais, Emitente and Troco were inferred from the standard NF-e layout and are not fully confirmed yet.
