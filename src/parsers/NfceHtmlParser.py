@@ -117,6 +117,14 @@ class NfceHtmlParser:
         return None
 
     @staticmethod
+    def productCode(value):
+        """Codigo do produto da loja sem zeros a esquerda ("000123" -> "123").
+        Um codigo so de zeros vira "0"; quando o campo nao existe, 0 (como antes)."""
+        if value is None:
+            return 0
+        return value.lstrip("0") or ("0" if value else value)
+
+    @staticmethod
     def ean(value):
         """Codigo de barras (GTIN) do item como texto, mantendo zeros a esquerda.
         None para "SEM GTIN" (produto sem codigo de barras) ou quando o campo nao existe."""
@@ -223,8 +231,8 @@ class NfceHtmlParser:
 
             items.append({
                 "item": converter.toInt(textOf(cells[0]) if cells else ""),
-                "code": detailValue(table0, "Código do Produto"),
-                "codeTrafic": detailValue(table0, "Código do Produto"),
+                "code": self.productCode(self.labelValue(table0, ["Código do Produto"])),
+                "codeTrafic": self.productCode(self.labelValue(table0, ["Código do Produto"])),
                 "codeEan": self.ean(self.labelValue(table1,["Código EAN Comercial"])),
                 "description": textOf(nth(summary, "td", 1)),
                 "amount": converter.toDecimal(textOf(nth(summary, "td", 2))),
